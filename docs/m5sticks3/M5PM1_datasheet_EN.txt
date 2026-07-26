@@ -1,0 +1,2083 @@
+M5PM1 Chip User Manual
+
+                    V 1.9
+
+
+
+
+ Shenzhen Mingzhan Information Technology Co., Ltd.
+                                                                                            Table of contents
+
+I.          Overview.......................................................................................................................................................................... 1
+       1 Resource ......................................................................................................................................................................................................................... 1
+
+       2 Function .......................................................................................................................................................................................................................... 1
+
+       3 Custom firmware pin arrangement ...................................................................................................................................................................... 1
+
+II.         Pin Definitions................................................................................................................................................................ 3
+
+III.        Register Mapping ......................................................................................................................................................... 4
+
+IV. Key Register Description .......................................................................................................................................... 12
+       1 System Registers ........................................................................................................................................................................................................ 12
+
+       2 GPIO Register.............................................................................................................................................................................................................. 15
+
+       3 ADC Register ............................................................................................................................................................................................................... 18
+
+       4 PWM Control Register ............................................................................................................................................................................................. 19
+
+       5 Systerm Timer ............................................................................................................................................................................................................. 20
+
+       6 Interrupt and Wake-up Control ........................................................................................................................................................................... 21
+
+       7 Button Configuration ............................................................................................................................................................................................... 23
+
+       8 NeoPixel Control Module ....................................................................................................................................................................................... 24
+
+       9 AW8737A PULSE........................................................................................................................................................................................................ 24
+
+       10 NEO Buffer ................................................................................................................................................................................................................... 25
+
+       11 RTC Buffer .................................................................................................................................................................................................................... 25
+
+V.          Additional Function Description ............................................................................................................................ 26
+       1 ADC ................................................................................................................................................................................................................................ 26
+
+       2 PWM Output ............................................................................................................................................................................................................... 26
+
+       3 PWR_BTN Button ....................................................................................................................................................................................................... 26
+
+       4 LED Indicator ............................................................................................................................................................................................................... 27
+
+       5 Low Voltage Protection........................................................................................................................................................................................... 27
+
+       6 I2C Idle Sleep .............................................................................................................................................................................................................. 27
+
+       7 Interrupt Wake-up .................................................................................................................................................................................................... 28
+
+       8 IRQ Handling............................................................................................................................................................................................................... 28
+
+VI. Use Examples ............................................................................................................................................................... 30
+       1 GPIO Wake-up ........................................................................................................................................................................................................... 30
+
+       2 RGB ................................................................................................................................................................................................................................. 30
+
+       3 ADC ................................................................................................................................................................................................................................ 31
+
+       4 PWM............................................................................................................................................................................................................................... 31
+
+       5 TIM .................................................................................................................................................................................................................................. 31
+
+Appendix ................................................................................................................................................................................ 32
+                                                    M5PM1 Chip User Manual
+
+
+I.    Overview
+     M5PM1 is a power management IC programmed with M5Stack custom power management firmware, designed to provide
+
+fixed implementations of power port control, charging control, timed wake-up, and other power management functions.
+
+1    Resource
+     (1) 5 multiplexed GPIOs
+
+                   2
+     (2) 1 set of I C interfaces
+
+     (3) 32-bit timer
+
+     (4) 32-byte RAM protected area
+
+2    Function
+     (1) 5 GPIOs with extended functions :
+
+             2 channels multiplexed as 12-bit ADC
+
+             2 channels multiplexed as PWM
+
+             1 channel multiplexed for LED control (RGB565)
+
+     (2) GPIO supports programmable pull-up/down resistors, open-drain / push-pull output, and interrupt polarity control
+
+     (3) Supports reading the built-in temperature sensor and internal reference voltage
+
+         2
+     (4) I C interface supports 100 kHz (default) / 400 kHz modes, with address 0x6E
+
+     (5) Supports PWM-based AW8737A control for audio signal amplitude
+
+     (6) Supports driving up to 32 Neopixel RGB LEDs simultaneously
+
+3    Custom firmware pin arrangement
+
+
+
+
+                                             Figure 1 M5PM1 Pin Diagram
+
+
+                                                              1 / 33
+
+                                   The Innovator of Modular IoT Development Platform | M5Stack
+                          M5PM1 Chip User Manual
+
+                    Table 1    Custom Firmware Pin
+
+Pin Num          Pin Name             Pin Type          Pull Up/Down
+   1           BAT_ADC_EN          Push-Pull Output          None
+   2             CHG_EN            Push-Pull Output          None
+
+   3                IO0                    GPIO              None
+
+   4                VSS                 Power                None
+
+   5              LED_EN           Push-Pull Output          None
+
+   6               VCC                  Power                None
+
+   7             PWR_BTN                Input               Pull up
+                                            2
+   8               SDA                     IC                None
+                                            2
+   9                SCL                    IC                None
+
+  10           DCDC_5V_EN          Push-Pull Output          None
+
+  11             BAT_ADC                   ADC               None
+
+  12                IO4                    GPIO              None
+
+  13                IO3                    GPIO              None
+
+  14          DCDC_3V3_EN          Push-Pull Output          None
+
+  15            BOOT_OUT          Open-Drain Output          None
+
+  16            5VIN_ADC                   ADC               None
+
+  17                IO1                    GPIO              None
+
+  18           LDO_3V3_EN          Push-Pull Output          None
+
+  19           5VOUT_ADC                   ADC               None
+
+  20                IO2                    GPIO              None
+
+
+
+
+                                  2 / 33
+
+       The Innovator of Modular IoT Development Platform | M5Stack
+                                                   M5PM1 Chip User Manual
+
+
+II. Pin Definitions
+                                                   Table 2   Pin Definition
+
+          Pin                     Description                         Default      MUX                   Note
+                                                                                 Neopixel        Wake-up is mutually
+          IO0           GPIO port 0, supports wake-up                  GPIO
+                                                                                  output          exclusive with IO2
+
+          IO1                     GPIO port 1                          GPIO        ADC1                    -
+
+                                                                                                 Wake-up is mutually
+          IO2           GPIO port 2, supports wake-up                  GPIO        ADC2
+                                                                                                  exclusive with IO0
+                                                                                                 Wake-up is mutually
+          IO3           GPIO port 3, supports wake-up                  GPIO       PWM1
+                                                                                                  exclusive with IO4
+                                                                                                 Wake-up is mutually
+          IO4           GPIO port 4, supports wake-up                  GPIO       PWM2
+                                                                                                  exclusive with IO3
+
+   BAT_ADC_EN         Battery sampling enable, active high    Sampling enable        -           High level by default
+
+        CHG_EN        Battery charging enable, active high     Charging enable       -           High level by default
+
+   DCDC_5V_EN            5V DC/DC control, active high           DC control          -           Low level by default
+
+  DCDC_3V3_EN           3.3V DC/DC control, active high          DC control          -           High level by default
+
+   LDO_3V3_EN            3.3V LDO control, active high           LDO control         -           High level by default
+
+     5VIN_ADC             5V input ADC sampling pin                    ADC           -         Voltage divider ratio 1:1
+
+    5VOUT_ADC             5V output ADC sampling pin                   ADC           -         Voltage divider ratio 1:1
+
+        BAT_ADC        Battery voltage ADC sampling pin                ADC           -         Voltage divider ratio 1:1
+
+     PWR_BTN              Power control button input          Button detection       -        Pull-up enabled by default
+
+        LED_EN            Status indicator LED control           LED control                     High level by default
+
+    BOOT_OUT         Controls main controller ESP32 BOOT              BOOT           -           High level by default
+
+                                                                                             Open-drain mode, external
+         SDA                      I²C data line                         I²C          -
+                                                                                               pull-up resistor required
+                                                                                             Open-drain mode, external
+          SCL                     I²C clock line                        I²C          -
+                                                                                               pull-up resistor required
+
+Note:
+
+    1. All GPIO output types default to open-drain mode, including Neopixel driving, PWM output, etc. If no external pull-up
+
+resistor is connected, the pin must be configured as push-pull mode to output correctly.
+
+    2. LED uses M5PM1 proprietary LED self-control logic and is not recommended for other purposes.
+
+
+
+
+                                                             3 / 33
+
+                              The Innovator of Modular IoT Development Platform | M5Stack
+                                                                     M5PM1 Chip User Manual
+
+
+     III. Register Mapping
+                                                                     Table 3     Register Map
+
+Register Name   Type     Addr            Bit       R/W     Default           Description                    Reset                 Download                 Power Off
+
+  Device_ID     System   0x00   [7:0]               R       0x50             Device Type                     —                        —                        —
+Device_Model    System   0x01   [7:0]               R       0x20             Device Model                    —                        —                        —
+  HW_REV        System   0x02   [7:0]               R       0x05           Hardware Version                  —                        —                        —
+  SW_REV        System   0x03   [7:0]               R       0x06           Firmware Version                  —                        —                        —
+
+                                [7:3] Reserved
+  PWR_SRC       System   0x04                       R        —         Power Source Bitmap                   —                        —                        —
+                                [2:0] VALID
+
+                                [7] Reserved
+ WAKE_SRC       System   0x05                      R/W       —         Wake-up Source Flag                   —                        —                        —
+                                [6:0] FLAGS
+
+                                [7:5] Reserved
+                                [4] LED CONTROL
+                                                                                                        0b0001011x               0b0001011x               0b0001011x
+                                [3] 5VIN/OUT
+  PWR_CFG       System   0x06                      R/W      0x17      Power Management Bit          Charging status is not   Charging status is not   Charging status is not
+                                [2] 3.3V_LDO_EN
+                                                                                                      affected by reset        affected by reset        affected by reset
+                                [1] 3.3V_DCDC_EN
+                                [0] CHG_EN
+
+                                                                      As corresponding bit is
+                                                                      set to 1, the states of
+                                                                      corresponding        GPIO,
+                                                                      LDO, and 5VIN/OUT
+                                [7] Reserved                          will be retained after
+                                [6] 5VIN/OUT                          power-off. This register
+ HOLD_CFG       System   0x07                      R/W      0x00                                            0x00                     0x00                      —
+                                [5] 3.3V LDO                          will be reset to 0x00.
+                                [4:0] GPIO4~0                         when Download mode
+                                                                      or a Reset is triggered
+                                                                       2
+                                                                      (I C   watchdog      reset,
+                                                                      command reset, and
+                                                                      user timer reset),
+
+                                                                                4 / 33
+
+                                                   The Innovator of Modular IoT Development Platform | M5Stack
+                                                                          M5PM1 Chip User Manual
+
+Register Name   Type     Addr             Bit           R/W     Default           Description                Reset    Download           Power Off
+
+                                                                           Low-voltage threshold:
+  BATT_LVP      System   0x08   [7:0]                   R/W      0x40                                          —         —                    —
+                                                                           2000 mV + n×7.81 mV
+
+                                [7:5] Reserved
+  I2C_CFG       System   0x09   [4] SPD                 R/W      0x00                  —                       —         —                    —
+                                [3:0] SLP_TO
+
+                                                                           Watchdog countdown
+                                                                           (seconds); set to 0 to
+  WDT_CNT       System   0x0A   [7:0]                   R/W      0x00                                          —         —                    —
+                                                                           disable the watchdog
+                                                                           function
+                                                                           Write 0xA5 to clear and
+  WDT_KEY       System   0x0B   [7:0]                   W         —                                            —         —                    —
+                                                                                      reload
+                                [7:4] KEY(0xA)
+  SYS_CMD       System   0x0C   [3:2] Reserved          W         —          System command                    —         —                    —
+                                [1:0] CMD
+
+     —            —                         0x0D-0x0F                              Reserved                    —         —                    —
+
+                                                                                                                                         0b000xxxxx
+                                                                           1 = Output, 0 = Input
+                                                                                                                                 It is determined by bits 0 to
+                                [7:5] Reserved                             (Must take effect only
+ GPIO_MODE      GPIO     0x10                           R/W      0x00                                         0x00      0x00     4 of the GPIO_Power_Hold
+                                [4:0] GPIO4~0                              when       the      related
+                                                                                                                                 register (0x07): 1 = Hold, 0
+                                                                           GPIO_FUNC is set to 00)
+                                                                                                                                 = State reset
+                                                                                                                                         0b000xxxxx
+                                                                           1=High, 0=Low
+                                                                                                                                 It is determined by bits 0 to
+                                [7:5] Reserved                             (Must take effect only
+ GPIO_OUT       GPIO     0x11                           R/W      0x00                                         0x00      0x00     4 of the GPIO_Power_Hold
+                                [4:0] GPIO4~0                              when       the      related
+                                                                                                                                 register (0x07): 1 = Hold, 0
+                                                                           GPIO_FUNC is set to 00)
+                                                                                                                                 = State reset
+                                [7:5] Reserved
+  GPIO_IN       GPIO     0x12                            R        —         Real-time input value              —         —                    —
+                                [4:0] GPIO4~0
+
+
+
+
+                                                                                      5 / 33
+
+                                                        The Innovator of Modular IoT Development Platform | M5Stack
+                                                                 M5PM1 Chip User Manual
+
+Register Name   Type   Addr            Bit     R/W     Default         Description                     Reset                       Download                       Power Off
+
+                                                                                                                                                                  0b00xxxxxx
+                                                                                                                                                         Among them, LED EN is not
+                              [7:6] Reserved                                                                                                             affected. GPIO0–GPIO4 are
+                                                                     1 = Open-drain,
+  GPIO_DRV      GPIO   0x13   [5] LED EN       R/W      0x1F                                            0x1F                          0x1F               determined by bits 0 to 4 of
+                                                                       0 = Push-pull
+                              [4:0] GPIO4~0                                                                                                              GPIO_Power_Hold register
+                                                                                                                                                         (0x07): 1 = Hold, 0 = State
+                                                                                                                                                         reset
+                                                                                                                                                                  0bxxxxxxxx
+                              [7:6] GPIO3                          Configured per 2 bits
+                                                                                                                                                         It is determined by bits 0 to
+                              [5:4] GPIO2                              PULL_NO: 00
+GPIO_PU/PD_0    GPIO   0x14                    R/W      0x00                                            0x00                          0x00               3 of the GPIO_Power_Hold
+                              [3:2] GPIO1                              PULL_UP: 01
+                                                                                                                                                         register (0x07): 1 = Hold, 0
+                              [1:0] GPIO0                            PULL_DOWN: 10
+                                                                                                                                                         = State reset.
+                                                                                                                                                                  0b000000xx
+                                                                                                                                                         Determined by bit 4 of the
+                              [7:2] Reserved                       Same as above; other
+GPIO_PU/PD_1    GPIO   0x15                    R/W      0x00                                            0x00                          0x00               GPIO_Power_Hold register
+                              [1:0] GPIO4                            bits are reserved.
+                                                                                                                                                         (0x07): 1 = Hold, 0 = State
+                                                                                                                                                         reset.
+                                                                   Configured per 2 bits                                                                          0bxxxxxxxx
+                              [7:6] GPIO3
+                                                                         GPIO: 00                                                                        It is determined by bits 0 to
+                              [5:4] GPIO2
+ GPIO_FUNC0     GPIO   0x16                    R/W      0x00              IRQ: 01                       0x00                          0x00               3 of the GPIO_Power_Hold
+                              [3:2] GPIO1
+                                                                    Special function: 11                                                                 register (0x07): 1 = Hold, 0
+                              [1:0] GPIO0
+                                                                       Reserved: 10                                                                      = State reset
+                                                                                                                                                                  0b000000xx
+                                                                                                                                                         Determined by bit 4 of the
+                              [7:2] Reserved                       Same as above; other
+ GPIO_FUNC1     GPIO   0x17                    R/W      0x00                                            0x00                          0x00               GPIO_Power_Hold register
+                              [1:0] GPIO4                            bits are reserved.
+                                                                                                                                                         (0x07): 1 = Hold, 0 = State
+                                                                                                                                                         reset.
+
+                                                                  Description: 1 = Enable the corresponding GPIO Wake function; 0 = Disable the corresponding GPIO Wake function
+                              [7:5] Reserved
+GPIO_WAKE_EN    GPIO   0x18                    R/W      0x00      (GPIO1 interrupt line conflicts with SDA and cannot be used for the WAKE function. GPIO0 and GPIO2 share one
+                              [4:0] GPIO4~0
+                                                                  interrupt line and are mutually exclusive. GPIO3 and GPIO4 share one interrupt line and are mutually exclusive).
+
+
+                                                                           6 / 33
+
+                                               The Innovator of Modular IoT Development Platform | M5Stack
+                                                                        M5PM1 Chip User Manual
+
+Register Name   Type   Addr             Bit           R/W     Default          Description                   Reset                      Download                     Power Off
+
+                                                                             GPIO: wake-up
+                              [7:5] Reserved
+GPIO_WAKE_CFG   GPIO   0x19                           R/W      0x00          1 = Rising-edge                  —                             —                            —
+                              [4:0] GPIO4~0
+                                                                            0 = Falling-edge
+
+
+     —           —                        0x1A-0x1F                                Reserved                   —                             —                            —
+
+                                                                             MCU ADC (mV)
+   VREF_L       ADC    0x20   [7:0]                    R        —                                             —                             —                            —
+                                                                             VREF low 8 bits
+
+                                                                             MCU ADC (mV)
+   VREF_H       ADC    0x21   [7:0]                    R        —                                             —                             —                            —
+                                                                             VREF high 8 bits
+
+                                                                            BAT Voltage (mV)
+   VBAT_L       ADC    0x22   [7:0]                    R        —                                             —                             —                            —
+                                                                                   low 8 bit
+
+                                                                            BAT Voltage (mV)
+   VBAT_H       ADC    0x23   [7:0]                    R        —                                             —                             —                            —
+                                                                                   high 8 bit
+
+                                                                            VIN Voltage (mV)
+    VIN_L       ADC    0x24   [7:0]                    R        —                                             —                             —                            —
+                                                                                   low 8 bit
+
+                                                                            VIN Voltage (mV)
+    VIN_H       ADC    0x25   [7:0]                    R        —                                             —                             —                            —
+                                                                                   high 8 bit
+
+                                                                          5VOUT Voltage (mV)
+   5VOUT_L      ADC    0x26   [7:0]                    R        —                                             —                             —                            —
+                                                                                   low 8 bit
+
+                                                                          5VOUT Voltage (mV)
+  5VOUT_H       ADC    0x27   [7:0]                    R        —                                             —                             —                            —
+                                                                                   high 8 bit
+
+  ADC_RES_L     ADC    0x28   [7:0]                    R        —          ADC result low 8 bit               —                             —                            —
+
+                              [7:4] Reserved
+  ADC_RES_H     ADC    0x29                            R        —         ADC result high 4 bit               —                             —                            —
+                              [3:0] Data[11:8]
+                                                                         Description: START = 1 starts the conversion (automatically cleared to 0 after conversion is complete). CH_SEL
+                              [7:4] Reserved
+                                                                         selects the channel (valid channels are 1, 2, and 6; 1 and 2 correspond to GPIO1 and GPIO2 and take effect only
+  ADC_CTRL      ADC    0x2A   [3:1] CH_SEL            R/W      0x00
+                                                                         when the corresponding GPIO_FUNC is set to 11; 6 is the internal chip temperature measurement, with the unit
+                              [0] START
+                                                                         in °C).
+
+
+                                                                                     7 / 33
+
+                                                      The Innovator of Modular IoT Development Platform | M5Stack
+                                                                          M5PM1 Chip User Manual
+
+Register Name    Type    Addr             Bit           R/W     Default         Description                  Reset    Download   Power Off
+
+
+      —           —                         0x2B-0x2F                             Reserved                     —         —          —
+
+                                                                              PWM0 duty cycle
+   PWM0_L        PWM     0x30   [7:0] Duty[7:0]         R/W      0x00                                          —         —          —
+                                                                                  低 8 bit
+
+                                [7:6] Reserved                                 EN = 1, Enable
+                                [5] POL                                      POL = 1, Active low
+  PWM0_HC        PWM     0x31                           R/W      0x00                                          —         —          —
+                                [4] EN                                        PWM1 duty cycle
+                                [3:0] Duty[11:8]                                 high 8 bits
+
+                                                                              PWM1 duty cycle
+   PWM1_L        PWM     0x32   [7:0] Duty[7:0]         R/W      0x00                                          —         —          —
+                                                                                  低 8 bit
+
+                                [7:6] Reserved                                 EN = 1, Enable
+                                [5] POL                                      POL = 1, Active low
+  PWM1_HC        PWM     0x33                           R/W      0x00                                          —         —          —
+                                [4] EN                                        PWM1 duty cycle
+                                [3:0] Duty[11:8]                                 high 8 bits
+
+                                                                              PWM frequency
+ PWM_FREQ_L      PWM     0x34   [7:0]                   R/W      0xF4                                          —         —          —
+                                                                                  low 8 bit
+                                                                              PWM frequency
+ PWM_FREQ_H      PWM     0x35   [7:0]                   R/W      0x01                                          —         —          —
+                                                                                 high 8 bit
+
+      —           —                         0x36-0x37                             Reserved                     —         —          —
+
+                                                                              Timed wake-up
+TIM_CNT_BYTE_0   Timer   0x38   [7:0]                   R/W      0x00                                          —         —          —
+                                                                              counter Byte0 (s)
+
+                                                                              Timed wake-up
+TIM_CNT_BYTE_1   Timer   0x39   [7:0]                   R/W      0x00                                          —         —          —
+                                                                              counter Byte1 (s)
+
+                                                                              Timed wake-up
+TIM_CNT_BYTE_2   Timer   0x3A   [7:0]                   R/W      0x00                                          —         —          —
+                                                                              counter Byte2 (s)
+
+                                [7] Reserved                                  Timed wake-up
+TIM_CNT_BYTE_3   Timer   0x3B                           R/W      0x00                                          —         —          —
+                                [6:0]                                         counter Byte3 (s)
+
+
+                                                                                    8 / 33
+
+                                                        The Innovator of Modular IoT Development Platform | M5Stack
+                                                                            M5PM1 Chip User Manual
+
+ Register Name      Type    Addr             Bit          R/W     Default            Description                      Reset                     Download                        Power Off
+
+                                                                             ARM       =      1,      starts
+                                   [7:4] Reserved                            counting (if TIM_CNT is
+                                                                                                               Cleared to 0 when the      Cleared to 0 when the
+    TIM_CFG         Timer   0x3C   [3] ARM                R/W      0x00      0,      ARM       will      be                                                                        0x00
+                                                                                                                 timer is triggered          timer is triggered
+                                   [2:0] ACTION                              automatically cleared);
+                                                                             ACTION: see Table 4.
+                                                                             Write 0xA5 to clear and
+    TIM_KEY         Timer   0x3D   [7:0]                  W         —                                                   —                            —                              —
+                                                                             reload
+
+       —             —                        0x3E-0x3F                               Reserved                          —                            —                              —
+
+                                                                             Description: When the bit of the corresponding GPIO equals 1, it indicates that the level of the corresponding GPIO
+                                   [7:5] Reserved                            has changed. The corresponding GPIO level can be read via register 0x06 (except for GPIOs configured as IRQ;
+  IRQ Status 1      IRQ     0x40                          R/W      0x00
+                                   [4:0] GPIO4~0                             other IOs must have the corresponding GPIO_FUNC set to 00 and GPIO_MODE set to 0). In this case, GPIOs set as
+                                                                             IRQ will be pulled low and will only be released and pulled high again after the IRQ Status is cleared.
+
+                                   [7:6] Reserved                            Description: When the corresponding bit equals 1, it indicates that the corresponding event has occurred. At this
+                                   [5] 电池移除                                  time, the GPIO configured as IRQ will be pulled low and will only be released and pulled high again after the IRQ
+                                   [4] 电池插入                                  Status is cleared.
+  IRQ Status 2      IRQ     0x41   [3] 5VINOUT 移除         R/W      0x00      Note:
+                                   [2] 5VINOUT 插入                            1. Battery insertion/removal is only valid when battery charging is disabled; it is invalid when battery charging is
+                                   [1] 5V IN 移除                              enabled.
+                                   [0] 5V IN 插入                              2. 5VIN/OUT insertion/removal is only valid when 5VIN/OUT is set to INPUT; it is invalid when set to OUTPUT.
+
+                                                                             Description:
+                                                                             1. Bit0 is also a reset detection bit. After the PWR_BTN reset function is disabled, a single click of the PWR_BTN will
+                                   [7:3] Reserved
+                                                                             trigger the button single-click interrupt.
+                                   [2] DOUBLE_CLICK
+  IRQ Status 3      IRQ     0x42                          R/W      0x00      2. WAKE_SRC (0x2F) is related to bit1 of IRQ Status 3. That is, if WAKE_SRC (0x2F) is not cleared, IRQ Status 3 bit1
+                                   [1] WAKEUP
+                                                                             will remain 1.
+                                   [0] SINGLE_CLICK
+                                                                             3. Bit2 is also a power-off detection bit. After the PWR_BTN double-click power-off function is disabled, a double
+                                                                             click of the PWR_BTN will trigger the button double-click interrupt.
+                                                                              Set corresponding bit
+                                   [7:5] Reserved
+IRQ Status 1_Mask   IRQ     0x43                          R/W      0x00       to 1 indicates that the                   —                            —                              —
+                                   [4:0] GPIO4~0
+                                                                                  interrupt is masked
+
+                                                                                        9 / 33
+
+                                                          The Innovator of Modular IoT Development Platform | M5Stack
+                                                                              M5PM1 Chip User Manual
+
+ Register Name      Type   Addr               Bit           R/W     Default          Description                   Reset                      Download                      Power Off
+
+                                  [7:6] Reserved
+                                  [5] Battery remove
+                                  [4] Battery add                               Set corresponding bit
+IRQ Status 2_Mask   IRQ    0x44   [3] 5VINOUT remove        R/W      0x00       to 1 indicates that the              —                            —                             —
+                                  [2] 5VINOUT add                                interrupt is masked
+                                  [1] 5V IN remove
+                                  [0] 5V IN add
+                                  [7:3] Reserved
+                                                                                Set corresponding bit
+                                  [2] Double click
+IRQ Status 3_Mask   IRQ    0x45                             R/W      0x00       to 1 indicates that the              —                            —                             —
+                                  [1] Wakeup
+                                                                                 interrupt is masked
+                                  [0] Click
+
+       —             —                         0x46-0x47                              Reserved                       —                            —                             —
+
+                                  [7] BTN_EVENT
+   BTN_Status       BTN    0x48   [6:1] Reserved             R       0x00           Button status                    —                            —                             —
+                                  [0] BTN_Status
+
+                                  [7] DL_LOCK
+                                  [6:5] DBL
+                                                                                Button Configuration
+   BTN_CFG_1        BTN    0x49   [4:3] LONG                R/W      0x2A                                            —                            —                             —
+                                                                                      Register 1
+                                  [2:1] SINGLE
+                                  [0] SINGLE_RESET_DIS
+
+                                  [7:1] Reserved                                Button Configuration
+   BTN_CFG_2        BTN    0x4A                             R/W      0x00                                            —                            —                             —
+                                  [0] DOUBLE_POWEROFF_DIS                             Register 2
+
+       —             —                         0x4B-0x4F                              Reserved                       —                            —                             —
+
+                                  [7] Reserved                                 Description:
+    NEO_CFG         RGB    0x50   [6] REFRESH               R/W      0x00      NeoPixel count, refresh control for 32 LEDs takes approximately 7 ms. During this time, interrupts are disabled,
+                                                                                         2
+                                  [5:0] LED_CNT                                meaning I C communication will be blocked
+
+       —             —                         0x51-0x52                              Reserved                       —                            —                             —
+
+
+
+                                                                                        10 / 33
+
+                                                            The Innovator of Modular IoT Development Platform | M5Stack
+                                                                                     M5PM1 Chip User Manual
+
+Register Name       Type         Addr             Bit             R/W      Default            Description              Reset    Download   Power Off
+
+                                         [7] REFRESH
+                                                                                        GPIO effective value
+  AW8737A           PULSE        0x53    [6:5] NUM                R/W       0x00                                         —         —          —
+                                                                                                 0～4
+                                         [5:0] GPIO
+
+     —                —                               0x54-0x5F                                Reserved                  —         —          —
+
+                                 0x60-                                                  Up to 32 × RGB565
+NEO_PLXn_L/H         RGB                 [7:0]                    R/W       0x00                                         —         —          —
+                                 0x9F                                                   pixel data, 64 bytes.
+                                 0xA0-                                                          32 Byte
+  RTC_MEM            RTC                 [7:0]                    R/W       0x00                                         —         —          —
+                                 0xBF                                                    RTC backup RAM
+
+     —                —                               0xC0-0xFF                                Reserved                  —         —          —
+
+
+     Note:
+
+         1. RES: Reserved bits
+
+         2. Reset includes button reset, command reset, I2C watchdog reset, and timer reset
+
+         3. Power-off includes button power-off, command power-off, and timer power-off
+
+
+
+
+                                                                                                11 / 33
+
+                                                                  The Innovator of Modular IoT Development Platform | M5Stack
+                                                    M5PM1 Chip User Manual
+
+
+IV. Key Register Description
+⚠️Register Access Limitation: I2C continuous read/write operations are only supported for specific address ranges
+(0x00–0x0C, 0x10–0x19, 0x20–0x2A, 0x30–0x35, 0x38–0x3D, 0x40–0x45, 0x48–0x4A, 0x50, 0x53, 0x60–0x9F, 0xA0–0xBF).
+
+Cross-range operations must be performed in multiple transactions.
+
+1    System Registers
+    （1） Device_ID (0x00）:
+
+        ⚫ Access: R
+
+        ⚫ Default: 0x50
+
+        ⚫ Function: Device Type
+
+    （2） Device_Model (0x01):
+
+        ⚫ Access: R
+
+        ⚫ Default: 0x20
+
+        ⚫ Function: Device Model
+
+    （3） HW_REV (0x02):
+
+        ⚫ Access: R
+
+        ⚫ Default: 0x05
+
+        ⚫ Function: Hardware Version
+
+    （4） SW_REV (0x03):
+
+        ⚫ Access: R
+
+        ⚫ Default: 0x06
+
+        ⚫ Function: Firmware Version
+
+    （5） PWR_SRC (0x04):
+
+        ⚫ Access: R
+
+        ⚫ Default: None
+
+        ⚫ Function: Power Source Status
+
+        ⚫ Bit definition:
+
+                 [7~3]: Reserved
+
+                 [2] BAT: Battery valid
+
+                 [1] 5VINOUT: 5VINOUT valid (only when 5V boost is disabled; when 5V boost is enabled, this bit is 0)
+
+                 [0] 5VIN: 5VIN valid
+
+        Note :
+
+                 1. Multiple power sources may exist simultaneously. The system determines the current power source status
+
+                 by detecting whether there is voltage on the corresponding ADC pins.
+
+                                                           12 / 33
+                                The Innovator of Modular IoT Development Platform | M5Stack
+                                               M5PM1 Chip User Manual
+
+         2. When battery charging is enabled but no battery is connected, the voltage measured by the ADC may float
+
+         and become unstable, causing instability in battery power source detection. It is recommended to disable
+
+         battery charging when no battery is present.
+
+（6） WAKE_SRC (0x05):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: None
+
+   ⚫ Function: Wake-up Source Flag
+
+   ⚫ Bit definition:
+
+         [7]: Reserved
+
+         [6] 5V INOUT: 5V INOUT insertion wake-up (only when 5V boost is disabled)
+
+         [5] EXT_WAKE: GPIO WAKE wake-up
+
+         [4] CMD_RST: Reset command wake-up
+
+         [3] RSTBTN: Reset button wake-up
+
+         [2] PWRBTN: Power button wake-up
+
+         [1] VIN: 5VIN insertion wake-up
+
+         [0] TIM: Timer wake-up
+
+   Note: Writing to this register can only clear the flag bit to ensure valid detection of the wake-up source the next time;
+
+   it cannot specify a wake-up source.
+
+（7） PWR_CFG (0x06):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x17（0b0001 0111）
+
+   ⚫ Function: Power switch control
+
+   ⚫ Bit definition:
+
+         [7:5]: Reserved
+
+         [4] LED CONTROL: 1 = LED EN outputs high level, 0 = LED EN outputs low level
+
+         [3] 5VIN/OUT: 1 = 5V boost output enabled, 0 = 5V boost disabled (external input power can be connected)
+
+         [2] 3.3V_LDO_EN: 1 = Enable 3.3V LDO, 0 = Disable 3.3V LDO
+
+         [1] 3.3V_DCDC_EN: 1 = Enable 3.3V DC/DC, 0 = Disable 3.3V DC/DC
+
+         [0] CHG_EN: 1 = Enable charging, 0 = Disable charging
+
+（8） HOLD_CFG(0x07):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x00
+
+   ⚫ Function: Hold register, including power hold and GPIO hold
+
+                                                       13 / 33
+                           The Innovator of Modular IoT Development Platform | M5Stack
+                                             M5PM1 Chip User Manual
+
+   ⚫ Bit definition:
+
+         [7]: Reserved
+
+         [6] 5vin/out: 5vin/out = 1 , 5vin/out power is retained after power-off; 5vin/out = 0, the 5vin/out power is not
+
+         retained after power-off
+
+         [5] ldo_3v3: ldo_3v3 = 1, ldo_3v3 power is retained after power-off; ldo_3v3 = 0, the ldo_3v3 power is not
+
+         retained after power-off
+
+         [4] gpio4: gpio4 = 1 , GPIO4 state is retained after power-off; gpio4 = 0, the state of GPIO4 is reset after
+
+         power-off
+
+         [3] gpio3: gpio3 = 1, GPIO3 state is retained after power-off; gpio3 = 0, the state of GPIO3 is reset after
+
+         power-off
+
+         [2] gpio2: gpio2 = 1, GPIO2 state is retained after power-off; gpio2 = 0, the state of GPIO2 is reset after
+
+         power-off
+
+         [1] gpio1: gpio1 = 1, GPIO1 state is retained after power-off; gpio1 = 0, the state of GPIO1 is reset after
+
+         power-off
+
+         [0] gpio0: gpio0 = 1, GPIO0 state is retained after power-off; gpio0 = 0, the state of GPIO0 is reset after
+
+         power-off
+
+（9） BATT_LVP (0x08):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x40
+
+   ⚫ Function: Low-voltage threshold register.
+
+               When the voltage is lower than the low-voltage threshold, the system will forcibly power off
+
+         Low-voltage value calculation: 2.0 V + reg_value × 7.81 mV
+
+   Note : Power-on recovery conditions: the system can power on again when any one of the following conditions
+
+         1. Battery voltage is 100 mV higher than the configured voltage
+
+         2. 5VIN is inserted
+
+         3. 5VINOUT is inserted (only when the 5V boost is disabled)
+
+（10） I2C_CFG (0x09):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x00
+
+                2
+   ⚫ Function: I C speed configuration and idle sleep configuration
+
+   ⚫ Bit definition:
+
+         [7:5] DBL: Reserved
+
+
+                                                     14 / 33
+                         The Innovator of Modular IoT Development Platform | M5Stack
+                                                    M5PM1 Chip User Manual
+
+                [4] SPD: 0=100 k, 1=400 k
+
+                                                                     2
+                [3-0] SLP_TO: Specifies how many seconds without I C communication before the M5PM1 enters sleep; set to
+
+                0 to disable this function.
+
+       Note :
+
+                1. Once the idle sleep function is configured, M5PM1 will not automatically clear this setting and must be
+
+                cleared manually by the user.
+
+                2. After the idle sleep function is configured and successfully triggered, M5PM1 enters sleep mode. If it is
+
+                                 2                         2
+                woken up via I C communication, the first I C transaction is used only for wake-up and will fail. Subsequent
+
+                communications will operate normally. Note that within 300 ms after the first wake-up communication, if
+
+                M5PM1 does not receive a complete address, it will enter sleep mode again.
+
+    （11） WDT_CNT (0x0A):
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+       ⚫ Function: Software watchdog, timeout to reset
+
+       Note : The watchdog countdown unit is seconds; set to 0 to disable this function.
+
+    （12） WDT_KEY (0x0B):
+
+       ⚫ Access: W
+
+       ⚫ Default: None
+
+       ⚫ Function: Feed software watchdog
+
+       Note : Write 0xA5 to clear and reload
+
+    （13） SYS_CMD (0x0C):
+
+       ⚫ Access: W
+
+       ⚫ Default: None
+
+       ⚫ Function: System Command Register
+
+       ⚫ Bit definition:
+
+                [7:4] KEY: 0xA
+
+                [3-2]: Reserved
+
+                [1-0] CMD: Command，01=Power off，10= Restart，11=Download
+
+       ⚫ Write command: KEY=0xA + CMD (01 = Power off, 10 = Restart, 11 = Download)
+
+2   GPIO Register
+    （1） GPIO_MODE (0x10):
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+                                                           15 / 33
+                                 The Innovator of Modular IoT Development Platform | M5Stack
+                                               M5PM1 Chip User Manual
+
+   ⚫ Function: GPIO mode
+
+   ⚫ Bit definition:
+
+         [7:5]: Reserved
+
+         [4:0]: Corresponding GPIO4–GPIO0 direction (1 = Output, 0 = Input)
+
+   ⚫ Effective condition: GPIO_FUNCx set to 00
+
+（2） GPIO_OUT (0x11):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x00
+
+   ⚫ Function: GPIO output level
+
+   ⚫ Bit definition:
+
+         [7:5]: Reserved
+
+         [4:0]: Corresponding GPIO4–GPIO0 output level（1=High, 0=Low）
+
+   ⚫ Effective condition:
+
+         GPIO_FUNCx set to 00；GPIO_MODE set to 1
+
+（3） GPIO_IN (0x12):
+
+   ⚫ Access: R
+
+   ⚫ Default: None
+
+   ⚫ Function: GPIO input status
+
+   ⚫ Bit definition:
+
+         [7:5]: Reserved
+
+         [4:0]: Corresponding GPIO4-GPIO0 input level（1=High, 0=Low）
+
+（4） GPIO_DRV (0x13):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x1F
+
+   ⚫ Function: GPIO output type
+
+   ⚫ Bit definition:
+
+         [7:5]: Reserved
+
+         [4:0]: Corresponding GPIO4-GPIO0 output type（1=Open-drain，0=Push-pull）
+
+   Priority description:
+
+         Output type configuration has higher priority than the multiplexing function and does not become invalid
+
+         when the multiplexing function is enabled or disabled.
+
+         For example, when a GPIO is multiplexed as PWM, if GPIO_DRV = 1 (open-drain), the actual output remains in
+
+         open-drain mode.
+
+
+                                                      16 / 33
+                            The Innovator of Modular IoT Development Platform | M5Stack
+                                                 M5PM1 Chip User Manual
+
+（5） GPIO_PU/PD_0 (0x14), GPIO_PU/PD_1 (0x15):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x00
+
+   ⚫ Function: GPIO pull-up / pull-down configuration
+
+   ⚫ Bit definition: (Each 2 bits control one GPIO)
+
+            00: No pull-up / pull-down
+
+            01: Pull-up
+
+            10: Pull-down
+
+（6） GPIO_FUNC0 (0x16), GPIO_FUNC1 (0x17):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x00
+
+   ⚫ Function: GPIO function
+
+   ⚫ Bit definition: （Each 2 bits control one GPIO）
+
+            00: Standard GPIO;                                01: IRQ interrupt
+
+            11: Multiplexed function (NeoPixel/ADC/PWM);      10: Reserved
+
+（7） GPIO_WAKE_EN (0x18):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x00
+
+   ⚫ Function: GPIO wake-up enable
+
+   ⚫ Bit definition:
+
+            [7:5]: Reserved
+
+            [4:0]: Corresponding GPIO4-GPIO0 wake enable (1 = Enable, 0 = Disable; GPIO1 is not supported)
+
+   Note :
+
+            1. GPIO WAKE configuration does not become invalid when entering Download mode, Reset, or Power-off.
+
+            2. Whether pull-up or pull-down is enabled for WAKE is controlled by GPIO_PU/PD_0 (0x14) and
+
+            GPIO_PU/PD_1 (0x15).
+
+（8） GPIO_WAKE_CFG (0x19):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x00
+
+   ⚫ Function: Wakeup configuration
+
+   ⚫ Bit definition:
+
+            [7:5]: Reserved
+
+
+                                                        17 / 33
+                              The Innovator of Modular IoT Development Platform | M5Stack
+                                                 M5PM1 Chip User Manual
+
+             [4:0]: Corresponding GPIO4–GPIO0 edge configuration (1 = Rising edge, 0 = Falling edge; GPIO1 is not
+
+             supported).
+
+       ⚫ Effective condition: Takes effect only after WAKE_EN is enabled.
+
+       Note : GPIO WAKE configuration does not become invalid when entering Download mode, Reset, or Power-off.
+
+3   ADC Register
+    （1） VREF_L（0x20）
+                   、VREF_H（0x21）:
+
+       ⚫ Access: R
+
+       ⚫ Default: None
+
+       ⚫ Function: Internal reference voltage VREF
+
+       Note : MCU ADC internal reference voltage, unit: mV
+
+    （2） VBAT_L（0x22）
+                   、VBAT_H（0x23）:
+
+       ⚫ Access: R
+
+       ⚫ Default: None
+
+       ⚫ Function: Battery voltage VBAT
+
+       Note : Battery voltage, unit: mV
+
+    （3） VIN_L（0x24）
+                  、VIN_H（0x25）:
+
+       ⚫ Access: R
+
+       ⚫ Default: None
+
+       ⚫ Function: 5V input voltage VIN
+
+       Note : 5VIN voltage, unit: mV
+
+    （4） 5VOUT_L（0x26）
+                    、5VOUT_L（0x27）:
+
+       ⚫ Access: R
+
+       ⚫ Default: None
+
+       ⚫ Function: 5V output voltage 5VOUT
+
+       Note : 5V output voltage, unit: mV
+
+    （5） ADC_RES_L (0x28)、ADC_RES_H (0x29):
+
+       ⚫ Access: R
+
+       ⚫ Default: None
+
+       ⚫ Function: Channel conversion value
+
+       ⚫ Note :
+
+             1. Combined into 12-bit data ([11:0]). When the channel selection is 1 or 2, it represents a 12-bit ADC result
+
+             with a range of 0–0xFFF.
+
+
+
+                                                        18 / 33
+                             The Innovator of Modular IoT Development Platform | M5Stack
+                                                  M5PM1 Chip User Manual
+
+             2. When the channel selection is 6, it represents the internal chip temperature, in °C.
+
+    （6） ADC_CTRL (0x2A):
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+       ⚫ Function: ADC Conversion Register
+
+       ⚫ Bit definition:
+
+             [7:4]: Reserved
+
+             [3:1] CH_SEL: Channel selection (1 = GPIO1, 2 = GPIO2, 6 = Internal temperature channel)
+
+             [0] START: Write 1 to start conversion (automatically cleared after completion)
+
+4   PWM Control Register
+    （1） PWM0_L（0x30）:
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+       ⚫ Function: PWM Register (Duty Cycle Low 8 Bits)
+
+    （2） PWM0_HC（0x31）:
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+       ⚫ Function: PWM Register
+
+       ⚫ Bit definition:
+
+             [7:6]: Reserved
+
+             [5] POL: Polarity (1 = Active low)
+
+             [4] EN: Enable (1 = Start)
+
+             [3:0] Duty[11:8]: Duty cycle high 4 bits (combined with PWM0_L to form a 12-bit duty cycle)
+
+    （3） PWM1_L（0x32）:
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+       ⚫ Function: PWM Register (Duty Cycle Low 8 Bits)
+
+    （4） PWM1_HC（0x33）:
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+       ⚫ Function: PWM Register
+
+       ⚫ Bit definition:
+
+
+
+                                                          19 / 33
+                               The Innovator of Modular IoT Development Platform | M5Stack
+                                                          M5PM1 Chip User Manual
+
+                [7:6]: Reserved
+
+                [5] POL: Polarity (1 = Active low)
+
+                [4] EN: Enable (1 = Start)
+
+                [3:0] Duty[11:8]: Duty cycle high 4 bits (combined with PWM1_L to form a 12-bit duty cycle)
+
+    （5） PWM_FREQ_L (0x34)、PWM_FREQ_H (0x35):
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0xF4、0x01
+
+       ⚫ Function: Configure PWM frequency, unit: Hz
+
+5   Systerm Timer
+    （1） TIM_CNT_BYTE_0~3 (0x38-0x3B):
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+       ⚫ Function: Timed wake-up counter, unit: seconds, range: 0–214748364
+
+    （2） TIM_CFG (0x3C):
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+       ⚫ Function: Timer function configuration
+
+       ⚫ Bit definition:
+
+                [7:6]: Reserved
+
+                [3] ARM: 1=Start the timer (automatically cleared when the count reaches 0)
+
+                [2:0] ACTION: Timer action (see Table 4)
+
+       Note :
+
+                1. System power-off and re-power-on will clear the TIM_CFG register.
+
+                2. After the wake-up flag is set, system power-on, system restart, or system power-off takes effect once, the
+
+                TIM_CFG register will be cleared.
+                                              Table 4       Timer Action Truth Table
+                                                ACTION                Function
+                                                     0              Stop counter
+                                                     1            Set wake-up flag
+                                                     10            System restart
+                                                     11           System power on
+                                                     100          System power off
+
+    （3） TIM_KEY (0x3D):
+
+       ⚫ Access: W
+
+       ⚫ Default: None
+
+       ⚫ Function: Reload timer (write 0xA5)
+
+                                                               20 / 33
+                                  The Innovator of Modular IoT Development Platform | M5Stack
+                                                    M5PM1 Chip User Manual
+
+6   Interrupt and Wake-up Control
+    （1） IRQ Status 1 (0x40):
+
+        ⚫ Access: R/W
+
+        ⚫ Default: 0x00
+
+        ⚫ Function: IRQ Register 1
+
+        ⚫ Bit definition:
+
+              [7:5]: Reserved
+
+              [4:0]: Indicates the level change status of GPIO4–GPIO0; a value of 1 indicates that the corresponding GPIO
+
+              has a level change.
+
+              Note : This register can only be cleared by the user; setting bits to 1 is performed automatically by the system.
+
+    （2） IRQ Status 2 (0x41):
+
+        ⚫ Access: R/W
+
+        ⚫ Default: 0x00
+
+        ⚫ Function: IRQ Register 2
+
+        ⚫ Bit definition: Corresponding bit value of 1 indicates that the event has occurred
+
+              [7:6]: Reserved
+
+              [5] Battery Remove: Battery removed, BAT voltage ≥ 2400 mV → BAT voltage < 2400 mV
+
+              [4] Battery Add: Battery inserted, BAT voltage ≤ 2400 mV → BAT voltage > 2400 mV
+
+              [3] 5VINOUT Remove: 5VIN/OUT inserted, 5VINOUT voltage ≤ 2400 mV → 5VINOUT voltage > 2400 mV
+
+              [2] 5VINOUT Add: 5VIN/OUT inserted, 5VINOUT voltage ≤ 2400 mV → 5VINOUT voltage > 2400 mV
+
+              [1] 5VIN Remove: 5VIN removed, 5VIN voltage ≥ 2400 mV → 5VIN voltage < 2400 mV
+
+              [0] 5VIN Add: 5VIN inserted, 5VIN voltage ≤ 2400 mV → 5VIN voltage > 2400 mV
+
+              Note : This register can only be cleared by the user; setting bits to 1 is performed automatically by the system.
+
+        ⚫ Effective condition:
+
+              1. Battery insertion/removal events are only valid when CHG_EN = 0 (charging disabled).
+
+              2. 5VINOUT insertion/removal events are only valid when 5VIN/OUT = 0 (INPUT mode).
+
+    （3） IRQ Status 3 (0x42):
+
+        ⚫ Access: R/W
+
+        ⚫ Default: 0x00
+
+        ⚫ Function: IRQ Register 3
+
+        ⚫ Bit definition: Corresponding bit to 1 indicates that the event has occurred
+
+              [7:3]: Reserved
+
+
+
+                                                           21 / 33
+                                 The Innovator of Modular IoT Development Platform | M5Stack
+                                               M5PM1 Chip User Manual
+
+         [2] DOUBLE_CLICK: Button double-click
+
+         [1] WAKEUP: Power-on
+
+         [0] SINGLE_CLICK: Button single-click
+
+         Note : This register can only be cleared by the user; setting bits to 1 is performed automatically by the system.
+
+   ⚫ Effective condition:
+
+         1. Bit0 is also a reset detection bit. After the PWR_BTN reset function is disabled, a single click of the PWR_BTN
+
+         will trigger the button single-click interrupt.
+
+         2. WAKE_SRC (0x2F) is related to bit1 of IRQ Status 3. That is, if WAKE_SRC (0x2F) is not cleared, IRQ Status 3
+
+         bit1 will remain 1.
+
+         3. Bit2 is also a power-off detection bit. After the PWR_BTN double-click power-off function is disabled, a
+
+         double click of the PWR_BTN will trigger the button double-click interrupt.
+
+（4） IRQ Status 1 Mask(0x43):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x00
+
+   ⚫ Function: IRQ Mask Register 1
+
+   ⚫ Bit definition:
+
+         [7:5]: Reserved
+
+         [4:0]: Corresponding GPIO4-GPIO0
+
+   Note : Setting the corresponding bit to 1 masks the interrupt
+
+（5） IRQ Status 2 Mask(0x44):
+
+   ⚫ Access: R/W
+
+   ⚫ Default: 0x00
+
+   ⚫ Function: IRQ Mask Register 2
+
+   ⚫ Bit definition:
+
+         [7:6]: Reserved
+
+         [5] Battery Remove: Battery removed, BAT voltage ≥ 2400 mV → BAT voltage < 2400 mV
+
+         [4] Battery Add: Battery inserted, BAT voltage ≤ 2400 mV → BAT voltage > 2400 mV
+
+         [3] 5VINOUT Remove: 5VIN/OUT inserted, 5VINOUT voltage ≤ 2400 mV → 5VINOUT voltage > 2400 mV
+
+         [2] 5VINOUT Add: 5VIN/OUT inserted, 5VINOUT voltage ≤ 2400 mV → 5VINOUT voltage > 2400 mV
+
+         [1] 5VIN Remove: 5VIN removed, 5VIN voltage ≥ 2400 mV → 5VIN voltage < 2400 mV
+
+         [0] 5VIN Add: 5VIN inserted, 5VIN voltage ≤ 2400 mV → 5VIN voltage > 2400 mV
+
+   Note : Setting the corresponding bit to 1 masks the interrupt
+
+
+                                                       22 / 33
+                            The Innovator of Modular IoT Development Platform | M5Stack
+                                                   M5PM1 Chip User Manual
+
+    （6） IRQ Status 3 Mask (0x45):
+
+        ⚫ Access: R/W
+
+        ⚫ Default: 0x00
+
+        ⚫ Function: IRQ Mask Register 3
+
+        ⚫ Bit definition:
+
+              [7:3]: Reserved
+
+              [2] DOUBLE_CLICK: Button double-click
+
+              [1] WAKEUP: Power-on
+
+              [0] SINGLE_CLICK: Button single-click
+
+        Note : Setting the corresponding bit to 1 masks the interrupt
+
+    IRQ Attention:
+
+        1. When no GPIO is configured as an IRQ pin, IRQ Status 1 (0x40), IRQ Status 2 (0x41), and IRQ Status 3 (0x42) will
+
+        be cleared.
+
+        2. During Reset and when entering Download mode, GPIOs are reset. At this time, no GPIO is configured as an IRQ
+
+        pin, so IRQ Status 1 (0x40), IRQ Status 2 (0x41), and IRQ Status 3 (0x42) will be cleared. If you need to use the IRQ
+
+        Status 3 (0x42) Wakeup IRQ in this situation, do not clear the WAKE_SRC (0x05) register until the GPIO is configured
+
+        as an IRQ pin again; otherwise, the IRQ Status 3 (0x42) Wakeup IRQ cannot be triggered.
+
+7   Button Configuration
+    （1） BTN_Status（0x48）:
+
+        ⚫ Access: R
+
+        ⚫ Default: None
+
+        ⚫ Function: Button status
+
+        ⚫ Bit definition:
+
+              [7] BTN_Event: Press event, 1 = Button has been pressed, 0 = Button has not been pressed; automatically
+
+              cleared after reading, set to 1 automatically by the system
+
+              [6:1]: Reserved
+
+              [0] BTN_Status: Press status, 1 = Pressed, 0 = Released
+
+    （2） BTN_CFG (0x49):
+
+        ⚫ Access: R/W
+
+        ⚫ Default: 0x2A
+
+        ⚫ Function: Button Configuration 1
+
+        ⚫ Bit definition:
+
+
+
+                                                          23 / 33
+                                The Innovator of Modular IoT Development Platform | M5Stack
+                                                   M5PM1 Chip User Manual
+
+              [7] DL_LOCK: DL_LOCK = 1, Disable Download mode
+
+              [6:5] DBL: Double-click, 00 = 125 ms，01 = 250 ms，10 = 500 ms，11 = 1 s
+
+              [4:3] LONG: Long press, 00 = 1 s，01=2 s，10=3 s，11=4 s
+
+              [2:1] SINGLE: Single-click, 00 = 125 ms，01 = 250 ms，10 = 500 ms，11 = 1 s
+
+              [0] SINGLE_RESET_DIS: SINGLE_RESET_DIS = 1 — Disable single-click reset; SINGLE_RESET_DIS = 0 — Enable
+
+              single-click reset
+
+    （3） BTN_CFG_2 (0x4A):
+
+        ⚫ Access: R/W
+
+        ⚫ Default: 0x00
+
+        ⚫ Function: Button Configuration 2
+
+        ⚫ Bit definition:
+
+              [7:1]: Reserved
+
+              [0] DOUBLE_POWEROFF_DIS:
+
+                     DOUBLE_POWEROFF_DIS = 1 — Disable double-click power-off
+
+                     DOUBLE_POWEROFF_DIS = 0 — Enable double-click power-off
+
+8   NeoPixel Control Module
+    NEO_CFG (0x50):
+
+        ⚫ Access: R/W
+
+        ⚫ Default: 0x00
+
+        ⚫ Function: RGB Configuration
+
+        ⚫ Bit definition:
+
+              [7]: Reserved
+
+                                                                                                        2
+              [6] REFRESH: Refresh control (refreshing 32 LEDs takes approximately 7 ms, during which I C interrupts are
+
+              disabled)
+
+              [5:0] LED_CNT: LED count (0–32, 0 = Disable driver)
+
+9   AW8737A PULSE
+    PULSE_CTRL (0x53):
+
+        ⚫ Access: R/W
+
+        ⚫ Default: 0x00
+
+        ⚫ Function: AW8737A pulse output control
+
+        ⚫ Bit definition:
+
+              [7] REFRESH: 1 = Refresh; 0 = No refresh
+
+              [6:5] NUM: Value range 0–3, actual output of 0–3 pulse(s)
+
+                                                          24 / 33
+                                The Innovator of Modular IoT Development Platform | M5Stack
+                                                   M5PM1 Chip User Manual
+
+                [4:0] GPIO: Value range 0–4, corresponding to hardware GPIO0 ~ GPIO4
+
+       Note :
+
+           1. After successful configuration, the corresponding GPIO is set to output mode and the GPIO output is
+
+          modulated with the corresponding pulse.
+
+           2. If open-drain output mode is used, an external pull-up is required; otherwise, configure the corresponding
+
+           GPIO to push-pull output mode first.
+
+10 NEO Buffer
+   NEO_PIXn_L/H (0x60-0x9F):
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+       ⚫ Function: RGB buffer
+
+       Note : Each LED occupies 2 bytes (RGB565 format), stored sequentially (PIX0_L = 0x36, PIX0_H = 0x37, ..., PIX31_H =
+
+       0x75).
+
+11 RTC Buffer
+   RTC_MEM[0:31] (0xA0-0xBF):
+
+       ⚫ Access: R/W
+
+       ⚫ Default: 0x00
+
+       ⚫ Function: RTC buffer
+
+       Note : 32-byte power-retention RAM (power retention here refers to ESP32 power-off retention; M5PM1 power-off
+
+       does not retain data).
+
+
+
+
+                                                          25 / 33
+                                The Innovator of Modular IoT Development Platform | M5Stack
+                                                     M5PM1 Chip User Manual
+
+
+V. Additional Function Description
+1    ADC
+    （1） Flow:
+
+          Write ADC_CTRL to select the channel and start (START = 1) → wait until BUSY = 0 → read ADC_D_H/L.
+
+    （2） Usage of Internal ADC Channels
+
+         ⚫ 5VOUT:
+
+                    Low-voltage threshold detection
+
+                    5VOUT power insertion wake-up
+
+                    5VOUT power removal and insertion detection
+
+         ⚫ BAT: Low-voltage threshold detection, battery removal and insertion detection
+
+         ⚫ 5VOUT: Low-voltage threshold detection, 5VIN removal and insertion detection
+
+         Attention:
+
+           1. 5VOUT has both input and output functions. Before enabling the 5VOUT boost, the 5VOUT voltage must be
+
+           detected first to ensure that there is no external power input; otherwise, it should remain in input mode.
+
+           2. All three channels have specific functions and must be connected strictly according to their intended usage.
+
+2    PWM Output
+    Duty cycle = (DUTY[11:0] / 0xFFF) × 100%. The frequency is set by the PWM_FREQ register. The high byte and low byte of
+
+the value are located in two registers and must be written at the same time; otherwise, two different duty cycles or frequencies
+
+may be set within a short period.
+
+3    PWR_BTN Button
+    Single click for reset, double click for power-off, long press to enter Download mode. The specific timing intervals are
+
+determined by the BTN_CFG_1 register.
+
+    （1） Power-off
+
+          After power-off, the 3.3V DC/DC is turned off and LED_EN is turned off, but the charging enable is not affected.
+
+
+
+
+                                           Figure 2 Power-off Flowchart
+
+                                                            26 / 33
+                               The Innovator of Modular IoT Development Platform | M5Stack
+                                                     M5PM1 Chip User Manual
+
+    （2） Download Mode
+
+
+
+
+                                             Figure 3 Download Flowchart
+
+    （3） Reset
+
+
+
+
+                                               Figure 4 Reset Flowchart
+
+4    LED Indicator
+    （1） Flow:
+
+           Set the LED count (LED_CFG[5:0]) → Write LED_RAM (RGB565 format) → Trigger REFRESH = 1.
+
+    （2） LED indication status under different conditions
+
+          ⚫ Reset: LED flashes once
+
+          ⚫ Download mode: LED flashes once every 500 ms
+
+          ⚫ Button reset disabled and GPIO IRQ Function enabled: LED flashes once every 200 ms
+
+          ⚫ Button double-click power-off disabled and GPIO IRQ Function enabled: LED flashes once every 100 ms
+
+5    Low Voltage Protection
+    The low-voltage threshold is determined by the BATT_LVP (0x08) register. When neither 5VIN nor 5VINOUT is inserted
+
+and the battery voltage falls below the threshold, the system will automatically power off.
+
+
+
+
+                                   Figure 5 Low-Voltage Detection Flowchart
+
+     Note : When VIN is not inserted, the BAT voltage must be greater than the BATT_LVP voltage + 100 mV to exit the
+
+     low-voltage standby loop.
+      2
+6    I C Idle Sleep
+    Configure SLEEP[3:0] to set the idle sleep time; 0 = Disable sleep.
+
+    The complete sleep procedure is as follows:
+
+          ⚫ Enable PWR_BTN external interrupt
+
+          ⚫ Enable 5VIN external interrupt
+
+
+                                                            27 / 33
+                               The Innovator of Modular IoT Development Platform | M5Stack
+                                                      M5PM1 Chip User Manual
+
+         ⚫ Enable 5VINOUT external interrupt
+
+         ⚫ Enable SDA external interrupt
+
+         ⚫ Configure the timer to wake up every 100 ms (this interval cannot be changed)
+
+         ⚫ Reset the ADC peripheral
+
+                2
+         ⚫ Set I C idle sleep flag to 1
+
+                                                  2                                                      2
+    Note : When the PWM function is enabled, I C idle sleep is invalid; when entering Download mode, I C idle sleep is invalid.
+
+7    Interrupt Wake-up
+    （1） SDA Wake-up
+
+                                      2
+          In sleep mode, if there is I C communication activity on SDA, M5PM1 will first disable the SDA and PWR_BTN external
+
+                                            2
+          interrupts, then reinitialize the I C communication configuration. After that, there will be a 300 ms non-blocking
+
+          delay. During this period, if the PWR_BTN is pressed, it is considered a PWR_BTN wake-up; otherwise, the system
+
+                              2                                                  2
+          waits for the next I C communication signal and checks whether the I C address matches. If it matches, wake-up is
+
+          successful; otherwise, the system continues sleeping.
+
+    （2） PWR_BTN Wake-up
+
+          In sleep mode, if the PWR_BTN is pressed, wake-up is successful. The SDA and PWR_BTN external interrupts will be
+
+                              2
+          disabled, and the I C communication configuration will be reinitialized.
+
+    （3） 5VIN Wake-up（same as（2）
+                              ）
+
+    （4） 5VINOUT Wake-up（same as（2）
+                                 ）
+
+    Note : The above wake-up mechanisms are based on a timer waking up every 100 ms. This is a firmware-fixed process
+
+    and cannot be changed.
+
+8    IRQ Handling
+    （1）When any GPIO is configured as an IRQ pin, the GPIO configured as IRQ will be pulled low when IRQ Status 1 (0x40),
+
+IRQ Status 2 (0x41), or IRQ Status 3 (0x42) is non-zero. It will be released and pulled high only when IRQ Status 1 (0x40), IRQ
+
+Status 2 (0x41), and IRQ Status 3 (0x42) are all cleared.
+
+    （2）When any GPIO is configured as an IRQ pin, the non-IRQ IOs (GPIO_FUNC set to 00 and GPIO_MODE set to 0) will
+
+be scanned. When the level of a scanned IO changes, the corresponding bit in IRQ Status 1 (0x40) will be set to 1.
+
+    （3）When any of the five GPIOs is configured as an IRQ pin, power events will be scanned. When a power event occurs,
+
+the corresponding bit in IRQ Status 2 (0x41) will be set to 1.
+
+    Power events are as follows:
+
+         ⚫ Battery Remove: Battery removed, BAT voltage ≥ 2400 mV → BAT voltage < 2400 mV
+
+         ⚫ Battery Add: Battery inserted, BAT voltage ≤ 2400 mV → BAT voltage > 2400 mV
+
+         ⚫ 5VINOUT Remove: 5VIN/OUT removed, 5VINOUT voltage ≥ 2400 mV → 5VINOUT voltage < 2400 mV
+
+         ⚫ 5VINOUT Add: 5VIN/OUT inserted, 5VINOUT voltage ≤ 2400 mV → 5VINOUT voltage > 2400 mV
+
+                                                             28 / 33
+                                  The Innovator of Modular IoT Development Platform | M5Stack
+                                                     M5PM1 Chip User Manual
+
+         ⚫ 5VIN Remove: 5VIN removed, 5VIN voltage ≥ 2400 mV → 5VIN voltage < 2400 mV
+
+         ⚫ 5VIN Add: 5VIN inserted, 5VIN voltage ≤ 2400 mV → 5VIN voltage > 2400 mV
+
+    （4）After Reset or entering Download mode, the GPIOs will be reset. At this time, no GPIO is configured as an IRQ pin,
+
+and IRQ Status 1 (0x40), IRQ Status 2 (0x41), and IRQ Status 3 (0x42) will be cleared. If you need to use the IRQ Status 3 (0x42)
+
+Wakeup IRQ, do not clear the WAKE_SRC (0x04) register until the GPIO is configured as an IRQ pin again; otherwise, the IRQ
+
+Status 3 (0x42) Wakeup IRQ cannot be triggered.
+
+
+
+
+                                                             29 / 33
+                               The Innovator of Modular IoT Development Platform | M5Stack
+                                                     M5PM1 Chip User Manual
+
+
+VI. Use Examples
+1    GPIO Wake-up
+    （1）Rising-edge wake-up control
+pm1.gpioSetMode(M5PM1_GPIO_NUM_0, M5PM1_GPIO_MODE_INPUT);              // Set GPIO0 to input mode
+
+pm1.gpioSetPull(M5PM1_GPIO_NUM_0, M5PM1_GPIO_PULL_DOWN);               // Set GPIO0 pull-down
+
+(gpioSetPull can be ignored if external pull-down is present)
+
+pm1.gpioSetWakeEnable(M5PM1_GPIO_NUM_0, true);                         // Enable GPIO0 wake-up
+
+pm1.gpioSetWakeEdge(M5PM1_GPIO_NUM_0, M5PM1_GPIO_WAKE_RISING);// Set GPIO0 rising-edge wake-up
+
+    （2）Falling-edge wake-up control
+pm1.gpioSetMode(M5PM1_GPIO_NUM_0, M5PM1_GPIO_MODE_INPUT);                // Set GPIO0 to input mode
+
+pm1.gpioSetPull(M5PM1_GPIO_NUM_0, M5PM1_GPIO_PULL_UP);                   // Set GPIO0 pull-up
+
+(gpioSetPull can be ignored if external pull-up is present)
+
+pm1.gpioSetWakeEnable(M5PM1_GPIO_NUM_0, true);                           // Enable GPIO0 wake-up
+
+pm1.gpioSetWakeEdge(M5PM1_GPIO_NUM_0, M5PM1_GPIO_WAKE_FALLING); // Set GPIO0 falling-edge wake-up
+
+    （3）Attention
+
+    GPIO0, GPIO2, GPIO3, and GPIO4 support wake-up. However, GPIO0 and GPIO2 are mutually exclusive, and GPIO3 and
+
+GPIO4 are mutually exclusive and cannot be used at the same time.
+2    RGB
+    （1）RGB control
+pm1.gpioSetFunc(M5PM1_GPIO_NUM_0, M5PM1_GPIO_FUNC_OTHER);               // Set GPIO0 to multiplexed function
+
+pm1.gpioSetDrive(M5PM1_GPIO_NUM_0, M5PM1_GPIO_DRIVE_PUSHPULL); // Set GPIO0 to push-pull output mode
+
+
+
+m5pm1_rgb_t rgb_red = {255, 0, 0};
+
+m5pm1_rgb_t rgb_green = {0, 255, 0};
+
+m5pm1_rgb_t rgb_blue = {0, 0, 255};
+
+m5pm1_rgb_t rgb_array[3] = { rgb_red, rgb_green, rgb_blue };
+
+
+
+pm1.setLeds(&rgb_red, 1, 3, true);          // Set 3 RGB LEDs to red and refresh
+
+// Appropriate delay
+
+pm1.setLeds(&rgb_green, 1, 3, true);        // Set 3 RGB LEDs to green and refresh
+
+// Appropriate delay
+
+pm1.setLeds(&rgb_blue, 1, 3, true);         // Set 3 RGB LEDs to blue and refresh
+
+// Appropriate delay
+
+pm1.setLeds(rgb_array, 3, 1, true);         // Set 3 RGB LEDs to red, green, blue in sequence and refresh
+
+// Appropriate delay
+
+    （2）Attention
+
+           1）When GPIO0 is set to a multiplexed function, the system switches the clock to 24 MHz to prepare for RGB timing
+                                                      2                                                                  2
+           refresh. Switching the clock will reset I C, so you must wait for a period of time before performing I C
+
+           communication; otherwise, communication will fail.
+
+           2）The output mode strictly follows GPIO_DRV (0x13). If there is no external pull-up, GPIO must be configured as
+
+           push-pull to output correct RGB timing.
+                                                                                                         2
+           3）Interrupts are disabled during RGB output. Refreshing 32 LEDs takes about 7 ms, during which I C communication
+
+           cannot be performed. After refreshing RGB timing, wait for a period of time before communication.
+
+           4）Only GPIO0 supports the RGB function.
+
+
+                                                          30 / 33
+                              The Innovator of Modular IoT Development Platform | M5Stack
+                                                   M5PM1 Chip User Manual
+
+3   ADC
+    （1）ADC usage example
+
+pm1.gpioSetFunc(M5PM1_GPIO_NUM_1, M5PM1_GPIO_FUNC_OTHER);             // Set GPIO1 to multiplexed function
+
+pm1.gpioSetFunc(M5PM1_GPIO_NUM_2, M5PM1_GPIO_FUNC_OTHER);             // Set GPIO2 to multiplexed function
+
+uint16_t gpio1_adc_value = 0;
+
+uint16_t gpio2_adc_value = 0;
+
+uint16_t temp_value = 0;
+
+uint16_t vref_value = 0;
+
+pm1.analogRead(M5PM1_ADC_CH_1, &gpio1_adc_value);                     // Read ADC value of GPIO1
+
+pm1.analogRead(M5PM1_ADC_CH_2, &gpio2_adc_value);                     // Read ADC value of GPIO2
+
+pm1.readTemperature(M5PM1_ADC_CH_TEMP, &temp_value);                  // Read internal MCU temperature
+
+pm1.readVref(&vref_value);                                            // Read reference voltage for ADC calibration
+
+uint16_t gpio1_volt = (gpio1_adc_value * vref_value) / 4096; // Calculate actual voltage of GPIO1
+
+uint16_t gpio2_volt = (gpio2_adc_value * vref_value) / 4096; // Calculate actual voltage of GPIO2
+
+    （2）Attention
+
+          1) The ADC channel input voltage must not exceed 3.3 V; otherwise, the ADC module may malfunction.
+
+          2) The actual voltage is calculated using the reference voltage VREF.
+
+4   PWM
+    （1）PWM usage example
+
+pm1.gpioSetFunc(M5PM1_GPIO_NUM_3, M5PM1_GPIO_FUNC_OTHER);                // Set GPIO3 to multiplexed function
+
+pm1.gpioSetFunc(M5PM1_GPIO_NUM_4, M5PM1_GPIO_FUNC_OTHER);                // Set GPIO4 to multiplexed function
+
+pm1.gpioSetDrive(M5PM1_GPIO_NUM_3, M5PM1_GPIO_DRIVE_PUSHPULL); // Set GPIO3 to push-pull output mode
+
+pm1.gpioSetDrive(M5PM1_GPIO_NUM_4, M5PM1_GPIO_DRIVE_PUSHPULL); // Set GPIO4 to push-pull output mode
+
+pm1.setPwmFrequency(20000);                                              // Set PWM frequency to 20 kHz
+
+pm1.setPwmDuty(M5PM1_PWM_CH_0, 50, false, true);                         // Set 50% duty cycle PWM on GPIO3
+
+pm1.setPwmDuty(M5PM1_PWM_CH_1, 50, false, true);                         // Set 50% duty cycle PWM on GPIO4
+
+    （2）Attention
+
+          1) The two PWM channels are controlled by the same timer, so both channels share the same frequency.
+
+          2) Duty cycle range: 0–100%.
+
+          3) If there is no external pull-up, GPIO must be configured as push-pull to output PWM correctly.
+
+5   TIM
+    （1）System reboot
+
+pm1.timerSet(10, M5PM1_TIM_ACTION_REBOOT); // Reboot after 10 seconds
+
+    （2）System power on
+
+pm1.timerSet(10, M5PM1_TIM_ACTION_POWERON); // Power on after 10 seconds;
+
+if the system is powered off, it can automatically power on when the timer expires
+
+    （3）System power off
+
+pm1.timerSet(10, M5PM1_TIM_ACTION_POWEROFF); // Power off after 10 seconds
+
+
+
+
+                                                          31 / 33
+                             The Innovator of Modular IoT Development Platform | M5Stack
+                                             M5PM1 Chip User Manual
+
+
+                                                 Appendix
+                                    Firmware Modification History
+  Version       Date                                           Change Description
+HW:2 / SW:1   2025-06-30   Initial version
+
+                           1. According to the hardware revision, modify the I2C pins and BOOT_OUT pin, adjust
+                           the ADC voltage divider ratio, and change CHG_EN to push-pull output with the
+                           control logic modified to high = enable and low = disable.
+HW:3 / SW:2   2025-07-23
+                           2. Change the default GPIO output type to open-drain.
+                           3. Change the system timer TIM_CNT to 31 bits and adjust the register mapping.
+                           4. Add 5VINOUT wake-up support (only when the 5V boost is disabled).
+
+                           1. The maximum time limit of the 32-bit timer is 214,748,364 seconds.
+                           2. Added the GPIO_Power_Hold register (0x33). When the corresponding bit is set to
+                           1, the state of the corresponding GPIO or LDO will be retained after power-off.
+                           3. During power-off, GPIOs will be restored to the default state of input with no pull-
+                           up/down (if the corresponding bit in the GPIO_Power_Hold register is set to 1, the
+                           corresponding GPIO state will be retained after power-off). The power state will be
+                           restored to the default state (charging control is not affected; if the corresponding bit
+                           in the GPIO_Power_Hold register is set to 1, the corresponding LDO state will be
+                           retained after power-off).
+                           4. When entering Download mode, the GPIO_Power_Hold register will be reset to 0,
+                           the I2C watchdog will stop, I2C idle sleep will stop, the user timer will stop, GPIOs will
+                           be restored to the default input with no pull-up/down state, and the power state will
+                           be restored to the default state.
+                           5. When entering Reset mode (including button reset, command reset, I2C watchdog
+                           reset, and user timer reset), the GPIO_Power_Hold register will be reset to 0, GPIOs will
+                           be restored to the default input with no pull-up/down state, and the power state will
+                           be restored to the default state.
+                           6. Added LED indications:
+HW:4 / SW:3   2025-09-01
+                              a. During reset, the LED flashes once;
+                              b. In Download mode, the LED flashes at 500 ms intervals;
+                              c. When button reset is disabled and a GPIO has IRQ enabled, the LED flashes at
+                              200 ms intervals;
+                              d. When button double-click power-off is disabled and a GPIO has IRQ enabled,
+                              the LED flashes at 100 ms intervals.a.
+                           7. Added IRQ Status 3 (0x23).
+                             Bit0 is the reset interrupt. After button reset is disabled, a single click of the PWR_BTN
+                           triggers this interrupt.
+                             Bit1 is the wake-up interrupt. On power-on or reset, the corresponding bit in
+                           WAKE_SRC (0x2F) is set, and bit1 is also set (note that WAKE_SRC (0x2F) is related to
+                           bit1 of IRQ Status 3; if WAKE_SRC (0x2F) is not cleared, IRQ Status 3 bit1 will remain 1).
+                             Bit2 is the btn_dl_click interrupt. After button double-click power-off is disabled, a
+                           double click of the PWR_BTN triggers this interrupt.
+                           8. Added IRQ Mask registers to allow masking of specific interrupts as required.
+                           9. Charging is enabled by default.
+                           10. Added bit0 to BTN_CFG: SINGLE_RESET_DIS. SINGLE_RESET_DIS = 1 disables
+                           single-click reset; SINGLE_RESET_DIS = 0 enables single-click reset.
+
+
+                                                  32 / 33
+                    The Innovator of Modular IoT Development Platform | M5Stack
+                                             M5PM1 Chip User Manual
+
+                                    Firmware Modification History
+  Version        Date                                       Change Description
+                           11. Added register BTN_CFG_2 (0x31):
+                           bit0-DOUBLE_POWEROFF_DIS. DOUBLE_POWEROFF_DIS = 1 disables double-click
+                           power-off; DOUBLE_POWEROFF_DIS = 0 enables double-click power-off.
+                           1. Added AW8737A pulse-width modulation functionality.
+HW:5/ SW:4    2025-09-17
+                           2. Updated the firmware version to V4.
+                           1. Added AW8737A pulse-width modulation output functionality.
+HW:5 / SW:5   2025-11-04   2. Added DCDC_5V hold functionality.
+                           3. Modified the watchdog to be disabled by default.
+                           1. Updated the register map.
+HW:5 / SW:6   2025-12-13   2. Added the BTN_Status (0x48) register.
+                           3. Removed the UID register and added Device_ID and Device_Model.
+                           1. Modified the timer function so that the timer configuration takes effect once and is
+HW:5 / SW:S   2026-01-06   automatically cleared; the timer configuration is also cleared after power-off.
+                           2. Adjusted the invalid threshold for USB and 5VOUT to 4V.
+
+
+
+                                      Document Revision History
+ Version       Version                                              Version
+   1.0        2025-06-30   Initial version
+
+   1.1        2025-07-23   Hardware revision: 3, Firmware major version: 2
+
+   1.2        2025-08-04   Revised some incorrect descriptions
+
+   1.3        2025-09-01   Hardware revision: 4, Firmware major version: 3
+
+   1.4        2025-09-10   Added detailed explanations for key registers
+
+   1.5        2025-09-17   Hardware revision: 5, Firmware major version: 4
+
+   1.6        2025-11-04   Hardware revision: 5, Firmware major version: 5
+
+   1.7        2025-12-13   Hardware revision: 5, Firmware major version: 6, Added use cases
+
+   1.8        2026-01-06   Hardware revision: 5, Firmware major version: S
+
+   1.9        2026-01-22   Revised some incorrect descriptions
+
+
+
+
+                                                  33 / 33
+                     The Innovator of Modular IoT Development Platform | M5Stack
+

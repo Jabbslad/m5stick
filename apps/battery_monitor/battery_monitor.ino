@@ -1,19 +1,15 @@
 /**
- * battery_monitor.ino — graphical battery monitor for M5StickC Plus2
+ * battery_monitor.ino — graphical battery monitor for M5StickC Plus2/StickS3
  *
- * Hardware notes (see docs/M5StickCPlus2_datasheet.txt):
- *  - No PMIC on this board: battery voltage comes from the ADC on G38
- *    (M5Unified: _batAdcCh = ADC1_GPIO38_CHANNEL, ratio 2.0).
- *  - No current sensor and no charge-status pin, so "charging" state and
- *    the time-to-empty estimate are inferred from the voltage trend over
- *    a sliding 20-minute window.
- *  - 200 mAh LiPo; level model matches M5Unified: linear 3300–4150 mV.
+ * Battery state and time-to-empty are inferred from the voltage trend over
+ * a sliding 20-minute window. The level model matches M5Unified's linear
+ * 3300–4150 mV estimate.
  *
- * Power saving (biggest levers on this board, no PMIC to help):
+ * Power saving:
  *  - WiFi + BT explicitly off, CPU at 80 MHz
  *  - after 60 s without a button press: screen off (Display.sleep() =
- *    backlight off + ST7789 panel sleep) and the red LED breathes slowly
- *    as a "still alive" indicator; any button wakes the screen
+ *    backlight off + ST7789 panel sleep); on Plus2 the red LED breathes
+ *    slowly as a "still alive" indicator; any button wakes the screen
  *  - NOTE: no light sleep — LEDC PWM runs on the APB clock, which is
  *    gated during light sleep on ESP32 classic, freezing the PWM
  *    mid-cycle (visibly flickers backlight/LED).
@@ -26,7 +22,7 @@
  * Serial: heartbeat every 2 s with all values (baud 115200).
  */
 
-#include <M5StickCPlus2.h>
+#include <M5Unified.h>
 #include <WiFi.h>
 #include <esp32-hal-bt.h>
 
@@ -67,7 +63,15 @@ State gState = State::Measuring;
 float gSlopeMvMin = 0;   // + charging / - discharging
 float gEtaMin = -1;      // minutes until empty, -1 = unknown
 
-LGFX_Sprite canvas(&StickCP2.Display);
+LGFX_Sprite canvas(&M5.Display);
+
+bool hasStatusLed() {
+  return M5.getBoard() == m5::board_t::board_M5StickCPlus2;
+}
+
+void setStatusLed(uint8_t brightness) {
+  if (hasStatusLed()) M5.Power.setLed(brightness);
+}
 
 int pctFromMv(float mv) {
   int pct = (int)((mv - V_EMPTY) * 100.0f / (V_FULL - V_EMPTY));
@@ -229,7 +233,7 @@ void draw(uint32_t now) {
 
 // One 1 Hz tick: read voltage, update model, log, redraw (if screen on).
 void tick(uint32_t now, int tickCount, bool doDraw) {
-  int mv = StickCP2.Power.getBatteryVoltage();
+  int mv = M5.Power.getBatteryVoltage();
   vEma += EMA_ALPHA * (mv - vEma);
 
   if (tickCount % TICKS_SAMPLE == 0) {
@@ -253,8 +257,8 @@ void tick(uint32_t now, int tickCount, bool doDraw) {
 
 void setup() {
   auto cfg = M5.config();
-  StickCP2.begin(cfg);
-  Serial.begin(115200);  // StickCP2.begin() does NOT start the UART
+  M5.begin(cfg);
+  Serial.begin(115200);  // M5.begin() does NOT start the UART
 
   // Power saving: radios off, slow CPU (1 Hz UI needs almost nothing).
   WiFi.disconnect(true);
@@ -262,26 +266,28 @@ void setup() {
   if (btStarted()) btStop();
   setCpuFrequencyMhz(80);
 
-  StickCP2.Display.setRotation(1);  // 240x135 landscape
-  StickCP2.Display.setBrightness(BRIGHT_ACTIVE);
-  canvas.createSprite(StickCP2.Display.width(), StickCP2.Display.height());
+  M5.Display.setRotation(1);  // 240x135 landscape
+  M5.Display.setBrightness(BRIGHT_ACTIVE);
+  canvas.createSprite(M5.Display.width(), M5.Display.height());
   canvas.setTextWrap(false);
 
-  vEma = StickCP2.Power.getBatteryVoltage();
+  vEma = M5.Power.getBatteryVoltage();
   pushSample(millis(), vEma);
 
-  Serial.println("battery_monitor: vbat from ADC G38, 20 min trend window,");
-  Serial.println("state & ETA inferred from voltage slope (no PMIC on board).");
-  Serial.println("power: WiFi/BT off, 80 MHz, screen off + LED pulse @60s idle");
+  Serial.printf("battery_monitor: board=%s, 20 min trend window\n",
+                M5.getBoard() == m5::board_t::board_M5StickS3 ? "StickS3" : "Plus2");
+  Serial.println("state & ETA inferred from battery-voltage slope");
+  Serial.printf("power: WiFi/BT off, 80 MHz, screen off @60s%s\n",
+                hasStatusLed() ? " + LED pulse" : "");
   Serial.flush();
 }
 
 void loop() {
   uint32_t now = millis();
-  StickCP2.update();
+  M5.update();
 
   // Any button press = activity: wake/keep the screen on.
-  if (StickCP2.BtnA.wasPressed() || StickCP2.BtnB.wasPressed() ||
+  if (M5.BtnA.wasPressed() || M5.BtnB.wasPressed() ||
       M5.BtnPWR.wasPressed()) {
     lastActivity = now;
   }
@@ -290,11 +296,11 @@ void loop() {
   if (wantOn != screenOn) {
     screenOn = wantOn;
     if (screenOn) {
-      StickCP2.Display.wakeup();      // panel sleep-out + brightness back to 100
-      StickCP2.Power.setLed(0);       // LED only pulses while screen is off
-      draw(now);                      // refresh immediately
+      M5.Display.wakeup();  // panel sleep-out + brightness back to 100
+      setStatusLed(0);      // Plus2 LED only pulses while screen is off
+      draw(now);            // refresh immediately
     } else {
-      StickCP2.Display.sleep();       // backlight off + ST7789 panel sleep
+      M5.Display.sleep();       // backlight off + ST7789 panel sleep
     }
   }
 
@@ -308,12 +314,11 @@ void loop() {
     uint32_t spent = millis() - now;
     if (spent < SLICE_MS) delay(SLICE_MS - spent);
   } else {
-    // Screen off: red LED breathes slowly as a "still alive" indicator.
-    // (LED is on G19, shared with the IR emitter; no light sleep here so
-    // the LEDC PWM runs smoothly.)
+    // On Plus2, the red LED breathes while the screen is off. It shares
+    // G19 with the IR emitter; avoiding light sleep keeps its PWM smooth.
     float phase = (now % PULSE_MS) / (float)PULSE_MS;
     float s = sinf(phase * 2.0f * PI);
-    StickCP2.Power.setLed((uint8_t)((s * 0.5f + 0.5f) * LED_MAX));
+    setStatusLed((uint8_t)((s * 0.5f + 0.5f) * LED_MAX));
 
     if (++slice >= (int)(1000 / LED_STEP_MS)) {
       slice = 0;
