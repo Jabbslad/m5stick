@@ -29,7 +29,8 @@ Official M5Stack docs, downloaded — read these instead of guessing pins:
 - `docs/M5StickCPlus2_datasheet.pdf` — the original PDF (same content).
 - `docs/Sch_M5StickC_Plus2_v0.5.pdf` — full schematics.
 
-Key pin map: BtnA/B/C G37/G39/G35 · red LED + IR (shared) G19 · buzzer G2
+Key pin map: BtnA/B/C G37/G39/G35 · red LED + IR (shared) G19, LED via
+`Power.setLed(0-255)` · buzzer G2
 · mic SPM1423 (PDM) CLK G0 / DATA G34 · IMU MPU6886 + RTC BM8563 on I2C
 SDA G21 / SCL G22 · TFT ST7789V2 MOSI G15 / CLK G13 / DC G14 / RST G12 /
 CS G5 / BL G27 · power HOLD G4 · battery-voltage ADC G38 · Grove HY2.0-4P

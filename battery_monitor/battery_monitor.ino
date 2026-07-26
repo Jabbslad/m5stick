@@ -11,10 +11,12 @@
  *
  * Power saving (biggest levers on this board, no PMIC to help):
  *  - WiFi + BT explicitly off, CPU at 80 MHz
- *  - backlight 100, auto-dims to 25 after 60 s without a button press
- *  - NOTE: no light sleep — LEDC backlight PWM runs on the APB clock,
- *    which is gated during light sleep on ESP32 classic, freezing the
- *    PWM mid-cycle and visibly flickering the backlight.
+ *  - after 60 s without a button press: screen off (Display.sleep() =
+ *    backlight off + ST7789 panel sleep) and the red LED breathes slowly
+ *    as a "still alive" indicator; any button wakes the screen
+ *  - NOTE: no light sleep — LEDC PWM runs on the APB clock, which is
+ *    gated during light sleep on ESP32 classic, freezing the PWM
+ *    mid-cycle (visibly flickers backlight/LED).
  *
  * Screen (240x135 landscape):
  *   header:  title + uptime
@@ -44,11 +46,13 @@ constexpr float    SLOPE_TH     = 1.5f;  // mV/min dead-band (charge vs. dischar
 constexpr float    MIN_WIN_MIN  = 2.0f;  // need this much data before estimating
 
 // ---- power saving ----
-constexpr uint32_t SLICE_MS      = 200;  // light-sleep quantum (5 slices = 1 tick)
+constexpr uint32_t SLICE_MS      = 200;  // idle quantum when screen is on (5 = 1 tick)
 constexpr int      SLICES_PER_TICK = 5;
 constexpr uint8_t  BRIGHT_ACTIVE = 100;
-constexpr uint8_t  BRIGHT_IDLE   = 25;
-constexpr uint32_t IDLE_DIM_MS   = 60000;
+constexpr uint32_t IDLE_OFF_MS   = 60000;  // idle -> screen off + LED pulse
+constexpr uint32_t PULSE_MS      = 4000;   // LED breathing period
+constexpr uint32_t LED_STEP_MS   = 25;     // LED update cadence (~40 Hz)
+constexpr uint8_t  LED_MAX       = 80;     // pulse peak brightness (0-255)
 
 uint32_t histMs[HISTORY];
 float    histMv[HISTORY];
@@ -56,7 +60,7 @@ int      histHead = 0, histCount = 0;
 
 float    vEma = 0;
 uint32_t lastActivity = 0;
-uint8_t  brightness = BRIGHT_ACTIVE;
+bool     screenOn = true;
 
 enum class State { Measuring, Discharging, Charging, Steady, Full };
 State gState = State::Measuring;
@@ -223,8 +227,8 @@ void draw(uint32_t now) {
   canvas.pushSprite(0, 0);
 }
 
-// One 1 Hz tick: read voltage, update model, redraw, log.
-void tick(uint32_t now, int tickCount) {
+// One 1 Hz tick: read voltage, update model, log, redraw (if screen on).
+void tick(uint32_t now, int tickCount, bool doDraw) {
   int mv = StickCP2.Power.getBatteryVoltage();
   vEma += EMA_ALPHA * (mv - vEma);
 
@@ -236,12 +240,13 @@ void tick(uint32_t now, int tickCount) {
   if (tickCount % TICKS_SERIAL == 0) {
     char eta[16];
     fmtEta(gEtaMin, eta, sizeof(eta));
-    Serial.printf("BATT mv=%d ema=%.0f pct=%d state=%s slope=%+.2f mV/min eta=%s bright=%d\n",
-                  mv, vEma, pctFromMv(vEma), stateName(gState), gSlopeMvMin, eta, brightness);
-    Serial.flush();  // UART FIFO must drain before light sleep
+    Serial.printf("BATT mv=%d ema=%.0f pct=%d state=%s slope=%+.2f mV/min eta=%s scr=%s\n",
+                  mv, vEma, pctFromMv(vEma), stateName(gState), gSlopeMvMin, eta,
+                  screenOn ? "on" : "off");
+    Serial.flush();  // UART FIFO must drain before idle
   }
 
-  draw(now);
+  if (doDraw) draw(now);
 }
 
 }  // namespace
@@ -258,7 +263,7 @@ void setup() {
   setCpuFrequencyMhz(80);
 
   StickCP2.Display.setRotation(1);  // 240x135 landscape
-  StickCP2.Display.setBrightness(brightness);
+  StickCP2.Display.setBrightness(BRIGHT_ACTIVE);
   canvas.createSprite(StickCP2.Display.width(), StickCP2.Display.height());
   canvas.setTextWrap(false);
 
@@ -267,7 +272,7 @@ void setup() {
 
   Serial.println("battery_monitor: vbat from ADC G38, 20 min trend window,");
   Serial.println("state & ETA inferred from voltage slope (no PMIC on board).");
-  Serial.println("power: WiFi/BT off, 80 MHz, light sleep, auto-dim 100->25 @60s idle");
+  Serial.println("power: WiFi/BT off, 80 MHz, screen off + LED pulse @60s idle");
   Serial.flush();
 }
 
@@ -275,25 +280,46 @@ void loop() {
   uint32_t now = millis();
   StickCP2.update();
 
-  // Any button press = activity: restore brightness for IDLE_DIM_MS.
+  // Any button press = activity: wake/keep the screen on.
   if (StickCP2.BtnA.wasPressed() || StickCP2.BtnB.wasPressed() ||
       M5.BtnPWR.wasPressed()) {
     lastActivity = now;
   }
-  uint8_t target = (now - lastActivity > IDLE_DIM_MS) ? BRIGHT_IDLE : BRIGHT_ACTIVE;
-  if (target != brightness) {
-    brightness = target;
-    StickCP2.Display.setBrightness(brightness);
+
+  bool wantOn = (now - lastActivity <= IDLE_OFF_MS);
+  if (wantOn != screenOn) {
+    screenOn = wantOn;
+    if (screenOn) {
+      StickCP2.Display.wakeup();      // panel sleep-out + brightness back to 100
+      StickCP2.Power.setLed(0);       // LED only pulses while screen is off
+      draw(now);                      // refresh immediately
+    } else {
+      StickCP2.Display.sleep();       // backlight off + ST7789 panel sleep
+    }
   }
 
   static int slice = 0, tickCount = 0;
-  if (++slice >= SLICES_PER_TICK) {
-    slice = 0;
-    tick(now, ++tickCount);
-  }
 
-  // Idle for the rest of this 200 ms slice (delay, not light sleep —
-  // light sleep gates the APB clock and flickers the backlight PWM).
-  uint32_t spent = millis() - now;
-  if (spent < SLICE_MS) delay(SLICE_MS - spent);
+  if (screenOn) {
+    if (++slice >= SLICES_PER_TICK) {
+      slice = 0;
+      tick(now, ++tickCount, true);
+    }
+    uint32_t spent = millis() - now;
+    if (spent < SLICE_MS) delay(SLICE_MS - spent);
+  } else {
+    // Screen off: red LED breathes slowly as a "still alive" indicator.
+    // (LED is on G19, shared with the IR emitter; no light sleep here so
+    // the LEDC PWM runs smoothly.)
+    float phase = (now % PULSE_MS) / (float)PULSE_MS;
+    float s = sinf(phase * 2.0f * PI);
+    StickCP2.Power.setLed((uint8_t)((s * 0.5f + 0.5f) * LED_MAX));
+
+    if (++slice >= (int)(1000 / LED_STEP_MS)) {
+      slice = 0;
+      tick(now, ++tickCount, false);
+    }
+    uint32_t spent = millis() - now;
+    if (spent < LED_STEP_MS) delay(LED_STEP_MS - spent);
+  }
 }
