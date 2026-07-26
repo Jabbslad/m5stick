@@ -81,6 +81,11 @@ G32/G33 + 5V/GND · external pins G0, G25, G26, G36, G32, G33.
   the PMIC.
 - **IMU is MPU6886, not BMI270** (datasheet-confirmed; M5Unified
   autodetects it on the internal I2C bus, G21/G22).
+- **No light sleep with the display on — the backlight flickers.** The
+  ST7789 backlight is LEDC PWM on the APB clock, which is gated during
+  light sleep on ESP32 classic; the PWM freezes mid-cycle and the screen
+  visibly flashes with every sleep/wake. Idle with `delay()` + backlight
+  dimming instead (see `battery_monitor`).
 - **Always call `Serial.begin(115200)` in `setup()`. `StickCP2.begin()` does
   NOT start the UART (M5Unified's default `serial_baudrate = 0`), so `Serial`
   prints silently vanish otherwise.
